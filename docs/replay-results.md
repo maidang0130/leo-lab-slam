@@ -23,3 +23,5 @@ WSL Ubuntu 22.04.5，ROS 2 Humble，OpenCV 4.5.4。回放速率 1×，记录原�
 | 基线配置 / 核心库 | 3e04815682bb / 16829acaa7fc |
 
 完整摘要和文件名在每轮 `setup.sha256`。原始输入、二进制、日志和逐帧观测均保存在本机仓库外。
+
+验收器也做过一次反例检查。在临时副本中把第 13 条 TF 的 x 分量增加 0.01 m，保持消息数和时间戳相同，检查返回非零，`tf_equals_pose_at_every_stamp` 和 `interface_pass` 均为 false。
