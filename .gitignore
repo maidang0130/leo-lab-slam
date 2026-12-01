@@ -1,0 +1,10 @@
+# Only reviewed project files belong in this repository.
+*
+!/.gitignore
+!/.gitattributes
+!/README.md
+!/scripts/
+!/scripts/*.py
+!/scripts/*.sh
+!/docs/
+!/docs/*.md
