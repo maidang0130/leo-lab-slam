@@ -47,12 +47,26 @@ def main():
     expected = ({rgb: 50, "/leo/depth/image_rect": 50, "/leo/rgb/camera_info": 50} if mode == "static"
                 else {rgb: 46, "/sim/depth/image": 46, "/sim/camera_info": 47})
     allowed_counts = (49, 50) if mode == "static" else (46,)
+    if mode == "reference":
+        # The recorder joins a live graph. Discovery and shutdown can trim edge frames.
+        depth_times, _ = read_inputs(Path(bag), "/sim/depth/image")
+        expected_stamps = sorted(set(rgb_times).intersection(depth_times))
+        input_ok = all(counts.get(t, 0) > 0 for t in (rgb, "/sim/depth/image",
+                       "/sim/camera_info", "/sim/model_truth", "/sim/odom", "/clock"))
+        count_ok = n >= 2 and len(expected_stamps) - 2 <= n <= len(expected_stamps)
+        stamp_ok = bool(stamps) and stamps[0] in expected_stamps and stamps == expected_stamps[
+            expected_stamps.index(stamps[0]):expected_stamps.index(stamps[0]) + n]
+    else:
+        input_ok = counts == expected
+        count_ok = n in allowed_counts
+        stamp_ok = stamps == rgb_times[:n]
     checks = {
-        "input_count": counts == expected,
-        "expected_output_count": n in allowed_counts,
+        "input_count": input_ok,
+        "expected_output_count": count_ok,
         "no_rejections_or_tracking_loss": rejects == 0 and sync == calls == published == tf_count == n
             and len(states) == n and set(states) <= {2, 5},
-        "rgb_stamp_prefix": stamps == rgb_times[:n] and all(a < b for a, b in zip(stamps, stamps[1:])),
+        ("rgb_stamp_sequence" if mode == "reference" else "rgb_stamp_prefix"):
+            stamp_ok and all(a < b for a, b in zip(stamps, stamps[1:])),
         "tf_equals_pose_at_every_stamp": poses == samples["transforms"],
         "valid_world_poses": all(row[1] == "slam_world" and all(map(math.isfinite, row[2:]))
                                  and abs(math.hypot(*row[5:]) - 1) < 1e-5 for row in poses),

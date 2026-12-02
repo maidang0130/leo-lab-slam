@@ -13,14 +13,18 @@ case ${1:-static} in
         child=$input
         topics=(/leo/rgb/image_rect_color /leo/depth/image_rect /leo/rgb/camera_info)
         ;;
-    motion)
-        bag="$ws/bags/gazebo_rgbd_motion_20261125_022637"
+    motion|reference)
+        if [[ $1 == reference ]]; then
+            bag=$(realpath "${2:?Specify the recorded reference bag directory}")
+        else
+            bag="$ws/bags/gazebo_rgbd_motion_20261125_022637"
+        fi
         camera="$core/configs/cameras/Gazebo_rgbd.yaml"
         input=learning_robot/base_link/rgbd
         child=camera_optical_frame
         topics=(/sim/rgb/image /sim/depth/image /sim/camera_info)
         ;;
-    *) echo 'Usage: bash scripts/replay.sh [static|motion]' >&2; exit 2 ;;
+    *) echo 'Usage: bash scripts/replay.sh [static|motion|reference BAG]' >&2; exit 2 ;;
 esac
 export ROS_DOMAIN_ID=${LEO_REPLAY_DOMAIN:-78}
 export OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 OPENCV_FOR_THREADS_NUM=1
@@ -83,6 +87,6 @@ wait "$slam_pid"
 wait "$diag_pid"
 pids=()
 python3 "$scripts/check_replay.py" "${1:-static}" "$bag" "${topics[0]}"
-if [[ ${1:-static} == motion ]]; then
+if [[ ${1:-static} != static ]]; then
     python3 "$scripts/check_jump.py" "$out" "$bag"
 fi

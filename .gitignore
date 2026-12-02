@@ -8,3 +8,4 @@
 !/scripts/*.sh
 !/docs/
 !/docs/*.md
+!/docs/gazebo-motion-reference.png
