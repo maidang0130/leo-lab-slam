@@ -40,8 +40,16 @@ slam="$(ros2 pkg prefix robot_input_tools)/lib/robot_input_tools/rgbd_slam_node"
 diag="$(ros2 pkg prefix slam_pose_diagnostics)/lib/slam_pose_diagnostics/pose_diagnostics"
 params="$core/configs/slam_params_baseline.yaml"
 vocab="$core/Vocabulary/ORBvoc.txt"
+slam_env=()
+core_library="$core/lib/libORB_SLAM3.so"
+if [[ -n ${LEO_TRACE_DIR:-} ]]; then
+    core_library="$(realpath -e "$LEO_TRACE_DIR/libORB_SLAM3.so")"
+    slam_env=("LD_LIBRARY_PATH=$(dirname "$core_library"):$LD_LIBRARY_PATH")
+    loaded=$(env "${slam_env[@]}" ldd "$slam" | awk '$1 == "libORB_SLAM3.so" {print $3}')
+    [[ "$loaded" == "$core_library" ]] || { echo "Unexpected SLAM library: $loaded" >&2; exit 1; }
+fi
 sha256sum "$bag"/*.db3 "$bag/metadata.yaml" "$camera" "$params" "$vocab" \
-    "$core/lib/libORB_SLAM3.so" "$slam" "$diag" > "$out/setup.sha256"
+    "$core_library" "$slam" "$diag" > "$out/setup.sha256"
 cd "$out"
 pids=()
 cleanup() {
@@ -61,7 +69,7 @@ ready() {
     tail "$log" >&2
     return 1
 }
-"$slam" --ros-args -p use_sim_time:=true -p "camera_config:=$camera" \
+env "${slam_env[@]}" "$slam" --ros-args -p use_sim_time:=true -p "camera_config:=$camera" \
     -p "slam_params:=$params" -p "vocabulary:=$vocab" -p "input_frame:=$input" \
     -p "camera_frame:=$child" -p "output_dir:=$out" \
     -r "/tum/rgb/image:=${topics[0]}" -r "/tum/depth/image:=${topics[1]}" \

@@ -40,4 +40,4 @@ replay=/home/maidang/slam_runs/leo_reference.TicdDE
 python3 scripts/compare_sim_reference.py "$capture" "$replay"
 ```
 
-`reference.json` 记录对齐后的输出数量、最大单步及同一时段的两种参考值，`live.csv` 与 `replay.csv` 保留每个采集时刻的坐标和误差。另一轮回放目录为 `/home/maidang/slam_runs/leo_reference.7AQ13e`。图中的回放曲线取自第一轮。下一次定位旧包跳变，应在旧包上逐帧记录参考关键帧编号与位姿、地图更新前后的位姿，检查变化第一次出现在哪个环节。
+`reference.json` 记录对齐后的输出数量、最大单步及同一时段的两种参考值，`live.csv` 与 `replay.csv` 保留每个采集时刻的坐标和误差。另一轮回放目录为 `/home/maidang/slam_runs/leo_reference.7AQ13e`。图中的回放曲线取自第一轮。旧包的后续诊断见[参考关键帧修正与在线输出](local-ba-jump.md)。
