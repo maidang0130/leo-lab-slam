@@ -1,5 +1,6 @@
 """Capture the outputs a ROS consumer actually receives in an isolated replay."""
 import json
+import os
 import sys
 import time
 from pathlib import Path
@@ -18,13 +19,17 @@ def sample(header, translation, rotation):
 
 def main():
     child = sys.argv[1]
+    watch_seconds = float(sys.argv[2]) if len(sys.argv) > 2 else 55.0
     rclpy.init(args=[])
     node = rclpy.create_node("leo_replay_observer")
     poses, transforms, states, diagnostics = [], [], [], []
     timeout_after_end = False
+    profile = os.environ.get("LEO_PROFILE_TIMING") == "1"
 
     def pose(msg):
         poses.append(sample(msg.header, msg.pose.position, msg.pose.orientation))
+        if profile:
+            print(f"PROFILE_POSE {poses[-1][0]} {time.monotonic_ns()}", flush=True)
 
     def tf(msg):
         for item in msg.transforms:
@@ -42,7 +47,7 @@ def main():
     node.create_subscription(TFMessage, "/tf", tf, 100)
     node.create_subscription(Int32, "/slam/tracking_state", lambda m: states.append(m.data), 100)
     node.create_subscription(String, "/slam/pose_diagnostic", diagnostic, 100)
-    deadline = time.monotonic() + 55
+    deadline = time.monotonic() + watch_seconds
     announced = False
     try:
         while time.monotonic() < deadline and not timeout_after_end:

@@ -24,6 +24,6 @@
 
 ## 本地仓库与发布范围
 
-本轮只维护本地 Git，未绑定远端。GitHub 目标账号或组织、仓库名及可见性均待所有者指定。本机 Git 提交身份不代表远端归属。
+实机联调脚本、说明和汇总指标在公开项目仓库维护。SQA 研究核心与 LEO 工程接入分开管理。
 
-SQA-SLAM README 声明 GPL-3.0-or-later，根目录有 GPLv3 文本，Thirdparty 保留各自条款。研究修改、权重、预测掩码、数据集的发布范围需分别核对。两个 Humble 接入包的 package.xml 标注 Apache-2.0。厂商副本中 smart_node 声明 Apache 2.0，move_base 声明 BSD，dashgo_nav 的 license 仍为 TODO。单包声明不能覆盖厂商工作区。项目以已安装的外部依赖运行，仓内只收本轮编写的脚本、说明和汇总指标。包、原始日志、轨迹、实验室地图、标定、凭据及二进制留在库外。推送前确认目标仓、可见性及材料授权。
+SQA-SLAM 使用 GPL-3.0-or-later，Thirdparty 保留各自条款。两个 Humble 接入包的 package.xml 标注 Apache-2.0。厂商工作区及驱动由使用者安装。实机录包、原始日志、轨迹、实验室地图、标定、凭据、模型权重及二进制由现场环境提供。

@@ -1,0 +1,109 @@
+--- a/src/rgbd_slam_node.cpp
++++ b/src/rgbd_slam_node.cpp
+@@ -4,9 +4,11 @@
+ #include <cmath>
+ #include <filesystem>
+ #include <functional>
++#include <iomanip>
+ #include <iostream>
+ #include <memory>
+ #include <stdexcept>
++#include <sstream>
+ #include <string>
+ #include <vector>
+ #include <Eigen/Geometry>
+@@ -24,6 +26,7 @@
+ #include "message_filters/subscriber.h"
+ #include "message_filters/synchronizer.h"
+ #include "message_filters/sync_policies/approximate_time.h"
++#include <opencv2/imgcodecs.hpp>
+ #include "System.h"
+ #include "ParamConfig.h"
+
+@@ -90,14 +93,21 @@
+                 std::abs(static_cast<double>(fs[key])) > 1e-12))
+                 throw std::runtime_error("本练习使用零畸变配置");
+         LoadThesisParams(params);
+-        if (DYNAMIC_FILTER_ENABLED || QUALITY_ASSESSMENT_ENABLED || GATED_FUSION_ENABLED ||
+-            SCENE_ADAPTIVE_ENABLED || MLP_ENABLED || SMOOTH_QUALITY_AUTHORITY_ENABLED ||
+-            BOUNDED_QUALITY_EXCHANGE_ENABLED || SEMANTIC_CASCADE_ENABLED ||
+-            SEMANTIC_REGION_GATE_ENABLED || STATIC_BYPASS_ENABLED)
+-            throw std::runtime_error("本节点当前仅验证关闭改进模块的baseline配置");
++        const bool enhanced = DYNAMIC_FILTER_ENABLED || QUALITY_ASSESSMENT_ENABLED ||
++            GATED_FUSION_ENABLED || SCENE_ADAPTIVE_ENABLED || MLP_ENABLED ||
++            SMOOTH_QUALITY_AUTHORITY_ENABLED || BOUNDED_QUALITY_EXCHANGE_ENABLED ||
++            SEMANTIC_CASCADE_ENABLED || SEMANTIC_REGION_GATE_ENABLED || STATIC_BYPASS_ENABLED;
++        mask_dir_ = declare_parameter<std::string>("semantic_mask_directory", "");
++        if (enhanced != !mask_dir_.empty())
++            throw std::runtime_error("Enhanced replay requires semantic_mask_directory and enabled SQA modules");
++        if (enhanced && !std::filesystem::is_directory(mask_dir_))
++            throw std::runtime_error("Cannot read semantic_mask_directory: " + mask_dir_);
+
+         // 构造一次，后续每次回调都使用同一个对象和它积累的地图。
+         slam_ = std::make_unique<ORB_SLAM3::System>(vocabulary, camera, ORB_SLAM3::System::RGBD, false);
++        // This executable spins one node on a single-threaded executor. The file
++        // runner and this replay mode both use the core's per-frame filename hook.
++        ORB_SLAM3::Frame::sMaskDir = mask_dir_;
+         tf_broadcaster_ = std::make_unique<tf2_ros::TransformBroadcaster>(*this);
+         if (!base_frame_.empty()) {
+             static_tf_broadcaster_ = std::make_unique<tf2_ros::StaticTransformBroadcaster>(*this);
+@@ -133,6 +143,10 @@
+         std::cout << "接入统计: 同步=" << synchronized_ << ", 拒绝=" << rejected_
+                   << ", 调用核心=" << processed_ << ", 发布位姿=" << poses_ << ", 发布TF=" << transforms_
+                   << "; 输出=" << output_ << std::endl;
++        if (!mask_dir_.empty()) {
++            std::cout << "SQA_MASKS accepted=" << masks_accepted_
++                      << " rejected=" << masks_rejected_ << std::endl;
++        }
+         if (processed_ > 0) {
+         std::cout << "TrackRGBD耗时: 样本=" << processed_
+                   << ", 平均=" << track_total_ms_ / processed_ << " ms"
+@@ -162,6 +176,24 @@
+     }
+
+     void reject(const char* reason) { ++rejected_; RCLCPP_WARN(get_logger(), "跳过输入: %s", reason); }
++    bool match_semantic_mask(int64_t stamp_ns) {
++        if (stamp_ns <= 0) return false;
++        constexpr int64_t ns_per_second = 1000000000;
++        std::ostringstream name;
++        name << stamp_ns / ns_per_second << '.' << std::setw(9) << std::setfill('0')
++             << stamp_ns % ns_per_second << ".png";
++        const auto filename = name.str();
++        const auto path = std::filesystem::path(mask_dir_) / filename;
++        if (!std::filesystem::is_regular_file(path)) return false;
++        const auto mask = cv::imread(path.string(), cv::IMREAD_UNCHANGED);
++        if (mask.type() != CV_8UC1 || mask.rows != height_ || mask.cols != width_) return false;
++        double maximum = 0.0;
++        cv::minMaxLoc(mask, nullptr, &maximum);
++        if (maximum >= 150) return false;
++        ORB_SLAM3::Frame::sCurrentImageFilename = filename;
++        return true;
++    }
++
+     void on_rgbd(const Image::ConstSharedPtr& rgb, const Image::ConstSharedPtr& depth,
+                  const CameraInfo::ConstSharedPtr& info) {
+         ++synchronized_;
+@@ -202,6 +234,14 @@
+             }
+         }
+         if (!valid) { reject("整帧没有有效深度"); return; }
++        if (!mask_dir_.empty()) {
++            if (!match_semantic_mask(ns)) {
++                ++masks_rejected_;
++                reject("Missing or invalid ADE20K mask for the RGB capture timestamp");
++                return;
++            }
++            ++masks_accepted_;
++        }
+         last_ns_ = ns; have_previous_ = true;
+         const auto track_start = std::chrono::steady_clock::now();
+         const auto Tcw = slam_->TrackRGBD(color->image, depth_m, stamp.seconds());
+@@ -260,6 +300,8 @@
+     int64_t last_ns_=0;
+     bool have_previous_=false, finished_=false;
+     std::size_t synchronized_=0, rejected_=0, processed_=0, poses_=0, transforms_=0;
++    std::string mask_dir_;
++    std::size_t masks_accepted_ = 0, masks_rejected_ = 0;
+     double track_total_ms_ = 0.0;
+     double track_max_ms_ = 0.0;
+ };

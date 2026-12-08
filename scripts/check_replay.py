@@ -1,4 +1,4 @@
-"""Check input-to-output timestamps, TF values and runtime counters for the two fixtures."""
+"""Check input-to-output timestamps, TF values and runtime counters."""
 import json
 import math
 import re
@@ -47,7 +47,13 @@ def main():
     expected = ({rgb: 50, "/leo/depth/image_rect": 50, "/leo/rgb/camera_info": 50} if mode == "static"
                 else {rgb: 46, "/sim/depth/image": 46, "/sim/camera_info": 47})
     allowed_counts = (49, 50) if mode == "static" else (46,)
-    if mode == "reference":
+    if mode in ("sqa", "sqa_stream"):
+        depth_times, _ = read_inputs(Path(bag), "/leo/depth/image_rect")
+        info_times, _ = read_inputs(Path(bag), "/leo/rgb/camera_info")
+        input_ok = bool(rgb_times) and rgb_times == depth_times == info_times
+        count_ok = n == len(rgb_times)
+        stamp_ok = stamps == rgb_times
+    elif mode == "reference":
         # The recorder joins a live graph. Discovery and shutdown can trim edge frames.
         depth_times, _ = read_inputs(Path(bag), "/sim/depth/image")
         expected_stamps = sorted(set(rgb_times).intersection(depth_times))
@@ -80,6 +86,21 @@ def main():
                   rejected=rejects, core_calls=calls, poses=n, transforms=len(samples["transforms"]),
                   diagnostics=sequence, tracking_states={s: states.count(s) for s in set(states)},
                   mean_core_ms=float(timing[1]), max_core_ms=float(timing[2]))
+    if mode in ("sqa", "sqa_stream"):
+        mask_counts = re.search(r"SQA_MASKS accepted=(\d+) rejected=(\d+)", log)
+        accepted, rejected = map(int, mask_counts.groups()) if mask_counts else (0, 0)
+        checks["sqa_masks_match_every_input"] = accepted == len(rgb_times) and rejected == 0
+        report.update(masks_accepted=accepted, masks_rejected=rejected,
+                      interface_pass=all(checks.values()))
+    if mode == "sqa_stream":
+        relay_log = Path("segmentation.log").read_text()
+        inferred = re.findall(r"^MASK (\d+) (\d+(?:\.\d+)?) ms$", relay_log, re.M)
+        elapsed = [float(duration) for _, duration in inferred]
+        checks["same_frame_masks_generated_at_runtime"] = [int(stamp) for stamp, _ in inferred] == rgb_times
+        report.update(segmentation_groups=len(inferred), interface_pass=all(checks.values()))
+        if elapsed:
+            report.update(mean_mask_relay_ms=sum(elapsed) / len(elapsed),
+                          max_mask_relay_ms=max(elapsed))
     if n >= 2:
         steps = [math.dist(a[2:5], b[2:5]) for a, b in zip(poses, poses[1:])]
         idx = steps.index(max(steps))

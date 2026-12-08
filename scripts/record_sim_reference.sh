@@ -6,6 +6,10 @@ core=${SQA_ROOT:-$HOME/SQA-SLAM-ROS2}
 source "$core/environment.bash"
 source "$ws/install/setup.bash"
 set -u
+case ${1:-short} in
+    short|extra-turn) motion=${1:-short} ;;
+    *) echo 'Usage: bash record_sim_reference.sh [short|extra-turn]' >&2; exit 2 ;;
+esac
 export ROS_DOMAIN_ID=${LEO_SIM_DOMAIN:-84}
 export IGN_PARTITION="leo_reference_$$_$ROS_DOMAIN_ID"
 export GZ_PARTITION="$IGN_PARTITION" LIBGL_ALWAYS_SOFTWARE=1 LP_NUM_THREADS=2
@@ -82,6 +86,10 @@ sleep 1
 python3 "$ws/learning/drive_for.py" --linear 0.1 --angular 0 --seconds 2 --ramp-seconds 0.8
 sleep 0.6
 python3 "$ws/learning/drive_for.py" --linear 0 --angular 0.10 --seconds 2 --ramp-seconds 0.8
+if [[ $motion == extra-turn ]]; then
+    sleep 0.6
+    python3 "$ws/learning/drive_for.py" --linear 0 --angular 0.10 --seconds 2.5 --ramp-seconds 0.8
+fi
 sleep 2
 kill -INT -- "-$record_pid"
 wait "$record_pid" || [[ $? == 130 ]]

@@ -54,6 +54,34 @@ def optimizer(source):
                                  pixel.x, pixel.y, pKFi->mvDepth[leftIndex]);
                 }
 ''')
+    start = "optimizer.initializeOptimization();"
+    body = replace_one(body, start, start + '''
+    if (std::getenv("LEO_FREEZE_BA")) {
+        std::fprintf(stderr, "BA_GRAPH %lu %zu %zu %zu\\n", pKF->mnId,
+                     vpEdgesStereo.size(), vpEdgesMono.size(), vpEdgesBody.size());
+        for (auto *v : optimizer.activeVertices()) {
+            if (auto *camera = dynamic_cast<g2o::VertexSE3Expmap*>(v)) {
+                const auto pose = camera->estimate();
+                const auto t = pose.translation();
+                const auto q = pose.rotation();
+                std::fprintf(stderr, "BA_CAMERA %lu %d %d %.17g %.17g %.17g %.17g %.17g %.17g %.17g\\n",
+                    pKF->mnId, v->id(), int(v->fixed()), t.x(), t.y(), t.z(), q.x(), q.y(), q.z(), q.w());
+            } else if (auto *point = dynamic_cast<g2o::VertexSBAPointXYZ*>(v)) {
+                const auto xyz = point->estimate();
+                std::fprintf(stderr, "BA_POINT %lu %d %.17g %.17g %.17g\\n",
+                             pKF->mnId, v->id(), xyz.x(), xyz.y(), xyz.z());
+            }
+        }
+        for (size_t i=0; i<vpEdgesStereo.size(); ++i) {
+            auto *e = vpEdgesStereo[i];
+            const auto uv = e->measurement();
+            std::fprintf(stderr, "BA_EDGE %lu %d %d %lu %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g %.17g\\n",
+                         pKF->mnId, e->vertex(0)->id(), e->vertex(1)->id(), vpMapPointEdgeStereo[i]->mnId,
+                         uv.x(), uv.y(), uv.z(), e->information()(0,0), e->fx, e->fy, e->cx, e->cy,
+                         e->bf, e->robustKernel()->delta());
+        }
+    }
+''')
     return source[:begin] + body + source[end:]
 
 
