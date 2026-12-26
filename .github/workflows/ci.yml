@@ -1,0 +1,33 @@
+name: Pose checks
+on: [push, pull_request, workflow_dispatch]
+
+permissions:
+  contents: read
+
+jobs:
+  humble:
+    runs-on: ubuntu-22.04
+    container: ros:humble-ros-base-jammy
+    timeout-minutes: 15
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install test dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3-numpy python3-colcon-common-extensions \
+            ros-humble-ament-cmake-gtest ros-humble-rmw-cyclonedds-cpp
+      - name: Check the sample and localization fallback
+        run: |
+          python3 examples/check_poses.py
+          python3 -m unittest discover -s tests -v
+      - name: Build and test the C++ node
+        run: |
+          source /opt/ros/humble/setup.bash
+          colcon build --base-paths ros2 --packages-select leo_pose_guard
+          colcon test --base-paths ros2 --packages-select leo_pose_guard --return-code-on-test-failure
+          colcon test-result --verbose
+          source install/setup.bash
+          RMW_IMPLEMENTATION=rmw_cyclonedds_cpp python3 examples/ros_demo.py
