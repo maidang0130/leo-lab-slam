@@ -9,5 +9,3 @@
 !/docs/
 !/docs/*.md
 !/docs/gazebo-motion-reference.png
-!/patches/
-!/patches/sqa_mask_replay.patch

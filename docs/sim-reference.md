@@ -22,22 +22,22 @@
 WSL Ubuntu 22.04 中执行。已有短包可从第二段开始。第一段启动隔离的本机仿真实例，短直行、小转向后停止录制并退出，输出目录中保留场景、桥接配置、包和日志。
 
 ```bash
-cd /mnt/d/AIbisai/leo-lab-slam
+cd /path/to/leo-lab-slam
 bash scripts/record_sim_reference.sh
 ```
 
 下面使用本次已有的采集和第一轮回放。若重播得到新的输出目录，把 `replay` 改成脚本打印的目录即可。
 
 ```bash
-cd /mnt/d/AIbisai/leo-lab-slam
-capture=/home/maidang/slam_runs/gazebo_reference.eeo389
+cd /path/to/leo-lab-slam
+capture=~/slam_runs/gazebo_reference.eeo389
 bash scripts/replay.sh reference "$capture/bag"
 ```
 
 ```bash
 source /opt/ros/humble/setup.bash
-replay=/home/maidang/slam_runs/leo_reference.TicdDE
+replay=~/slam_runs/leo_reference.TicdDE
 python3 scripts/compare_sim_reference.py "$capture" "$replay"
 ```
 
-`reference.json` 记录对齐后的输出数量、最大单步及同一时段的两种参考值，`live.csv` 与 `replay.csv` 保留每个采集时刻的坐标和误差。另一轮回放目录为 `/home/maidang/slam_runs/leo_reference.7AQ13e`。图中的回放曲线取自第一轮。旧包的后续诊断见[参考关键帧修正与在线输出](local-ba-jump.md)。
+`reference.json` 记录对齐后的输出数量、最大单步及同一时段的两种参考值，`live.csv` 与 `replay.csv` 保留每个采集时刻的坐标和误差。另一轮回放目录为 `~/slam_runs/leo_reference.7AQ13e`。图中的回放曲线取自第一轮。旧包的后续诊断见[参考关键帧修正与在线输出](local-ba-jump.md)。

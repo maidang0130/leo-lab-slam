@@ -37,7 +37,7 @@
 WSL Ubuntu 22.04 中复用已有核心的构建目录和原始对象文件。诊断脚本仅在新目录中生成两份插入观测点的源文件、两个对象文件和单独的共享库。观察时仍使用基线配置。加日志可能改变线程调度，按每次输出的时间戳定位。
 
 ```bash
-cd /mnt/d/AIbisai/leo-lab-slam
+cd /path/to/leo-lab-slam
 trace_root=$(mktemp -d ~/slam_runs/pose_trace.XXXXXX)
 python3 scripts/build_pose_trace.py "$trace_root/core"
 LEO_TRACE_DIR="$trace_root/core" LEO_TRACE_MATCHES=1 bash scripts/replay.sh motion

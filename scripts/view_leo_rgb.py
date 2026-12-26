@@ -90,6 +90,8 @@ def stream_frames(pipe, state, ready):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--seconds", type=int, default=180)
+    parser.add_argument("--host", required=True, help="SSH host alias in WSL")
+    parser.add_argument("--socket", required=True, help="Path to authenticated SSH socket in WSL")
     args = parser.parse_args()
     if args.seconds < 5:
         parser.error("--seconds must be at least 5")
@@ -127,9 +129,8 @@ def main():
         f"""exec(compile(base64.b64decode("{payload}"), "<rgb_preview>", "exec"))'"""
     )
     command = ["wsl", "-d", "Ubuntu-22.04", "--exec", "ssh", "-T",
-               "-S", "/home/maidang/.ssh/leo-car-b-codex-control",
-               "-o", "BatchMode=yes", "-o", "ConnectTimeout=4",
-               "-o", "HostKeyAlias=leo-lab-car-b", "eaibot@192.168.31.200", remote]
+               "-S", args.socket, "-o", "BatchMode=yes", "-o", "ConnectTimeout=4",
+               "-o", "HostKeyAlias=" + args.host, args.host, remote]
     with ThreadingHTTPServer(("127.0.0.1", 0), Viewer) as server:
         process = subprocess.Popen(command, stdout=subprocess.PIPE)
         worker = threading.Thread(target=stream_frames, args=(process.stdout, state, ready), daemon=True)

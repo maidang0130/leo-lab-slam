@@ -43,7 +43,7 @@ uv run --no-project --with 'rosbags==0.11.11' python scripts/replay_leo_localiza
 ## 12 月 8 日笔记本验证
 
 - Humble 进程间测试使用 Cyclone DDS。位姿输出保留采集时间戳 `1796674522692529571` 和原位置。测试分别验证了显式超时诊断、诊断停止更新后收到位姿时的超时判定。
-- 同一段 5 Hz 实机 RGB-D 用 Cyclone DDS 复跑。79 组校正图像全部生成同帧掩码、进入 SQA 核心并输出位姿及 TF。转发脚本输出的 79 条位姿和采集时间与独立观察者逐条相同。开头 3 条随 `WAITING_FOR_STATE` 标为不健康，另 76 条随 `POSE_OK` 输出。健康消息中出现 `POSE_TIME_INVALID`，停发后报告 `POSE_INPUT_TIMEOUT`。回放验证笔记本的数据通路，导航接入以车端采集时间和实机位姿年龄为准。
+- 同一段 5 Hz 实机 RGB-D 用 Cyclone DDS 复跑。79 组校正图像全部输出位姿及 TF。转发脚本输出的 79 条位姿和采集时间与独立观察者逐条相同。开头 3 条随 `WAITING_FOR_STATE` 标为不健康，另 76 条随 `POSE_OK` 输出。健康消息中出现 `POSE_TIME_INVALID`，停发后报告 `POSE_INPUT_TIMEOUT`。回放验证笔记本的数据通路，导航接入以车端采集时间和实机位姿年龄为准。
 - 当天在 WSL 复现了 Fast DDS 默认本机配置下能发现节点、消息回调收不到数据的现象。实验性回环 UDP 配置通过小消息测试，同段 79 组图像回放收到 0 组。它只留在本地证据中。12 月 7 日已跑通的实机 Fast DDS 配置按原条件复核，现场优先选择启动后能实际收到图像和位姿的配置。
 - 本地记录汇总在 `LEO_camera_review/leo2_sqa_navigation_replay_20261208`，其中 `real_wire_summary.json` 保存转发核对结果。Kinetic 侧的 Python 2.7 语法已检查，ROS 1 节点和 SSH 接力需车端联调。
 
@@ -69,10 +69,11 @@ uv run --no-project --with 'rosbags==0.11.11' python scripts/replay_leo_localiza
 
 ```bash
 cd /path/to/leo-lab-slam
+export LEO_SSH_HOST=your-ssh-alias
 export LEO_CAR=a
 car=${LEO_CAR}
-robot=${LEO_SSH_HOST:-eaibot@192.168.31.200}
-control=${LEO_SSH_CONTROL:-$HOME/.ssh/leo-car-$car-codex-control}
+robot=${LEO_SSH_HOST:?Set LEO_SSH_HOST}
+control=${LEO_SSH_CONTROL:-$HOME/.ssh/leo-car-$car-control}
 ssh_alias="leo-lab-car-$car"
 ssh -S "$control" -o "HostKeyAlias=$ssh_alias" -O check "$robot" ||
     ssh -S "$control" -o "HostKeyAlias=$ssh_alias" -MNf "$robot"

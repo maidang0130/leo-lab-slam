@@ -2,8 +2,8 @@
 
 | 输入或部件 | 现有证据 | 项目里的职责 |
 | --- | --- | --- |
-| Astra Pro RGB-D | Kinetic 采集，已校正的 ROS 2 包含 RGB、配准深度和 CameraInfo。640×480 的实测彩色内参约为 550.30、554.28、324.50、281.44 px | 由视觉估计相机位姿。回放使用包旁的校正相机配置，深度为米，畸变为零。原始彩色标定用于预处理 |
-| Humble 的 robot_input_tools | 三路近似同步，校验 frame、内参、编码和时间，再调用研究库 TrackRGBD，输出 Twc、路径、跟踪状态和 TF | 基线回放入口。源码显式拒绝启用论文模块的配置。研究工程的完整方法另从支持逐帧语义输入的入口验收 |
+| Astra Pro RGB-D | Kinetic 采集，已校正的 ROS 2 包含 RGB、配准深度和 CameraInfo。图像大小为 640 × 480 | 由视觉估计相机位姿。回放使用包旁的校正相机配置，深度为米，畸变为零。原始彩色标定用于预处理 |
+| Humble 的 robot_input_tools | 三路近似同步，校验 frame、内参、编码和时间，再调用研究库 TrackRGBD，输出 Twc、路径、跟踪状态和 TF | 基线回放入口。完整 SQA 的 ROS 2 接入单独维护，已在实机运动时并行输出位姿 |
 | slam_pose_diagnostics | 订阅 /slam/camera_pose 和 /slam/tracking_state，发布 /slam/pose_diagnostic | 报告跟踪状态、消息新鲜度和停发。位姿突跳另从相邻采集时刻的变换检查 |
 | 视觉特征地图 | 当前回放生成相机、关键帧轨迹，进程内维护稀疏地图 | 为视觉跟踪与重定位服务。重启后复用 Atlas 及其与占据图的对齐待验 |
 | 二维激光与导航栅格 | 车上观察到 /scan；厂商 dashgo_nav 中有 gmapping、map_server、AMCL、move_base、TEB 启动配置 | 激光负责占据与障碍观测。先核对实际扫描话题、时间、laser_frame 外参和底盘轮廓，再验全局地图和局部代价地图 |
